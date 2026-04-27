@@ -1,0 +1,89 @@
+#+title: whisper-funasr
+#+author:
+#+language: en
+
+A local ASR HTTP server that makes [[https://github.com/natrys/whisper.el][whisper.el]] work with
+[[https://github.com/modelscope/FunASR][FunASR]] / Paraformer instead of OpenAI Whisper.  Runs entirely
+on CPU, no GPU required.
+
+* How it works
+
+#+begin_example
+  Emacs (whisper.el)
+       │  POST /inference  (multipart WAV)
+       ▼
+  whisper_funasr_server.py
+       │
+       ├─ Paraformer-large  (speech → raw text)
+       └─ CT-Transformer    (add punctuation)
+#+end_example
+
+Models are downloaded automatically from ModelScope on first run.
+
+| Model | ID |
+|-------+----|
+| ASR   | =iic/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-onnx= |
+| Punct | =iic/punc_ct-transformer_zh-cn-common-vocab272727-onnx= |
+
+* Requirements
+
+- Python 3.12
+- [[https://docs.astral.sh/uv/][uv]] (used for venv + package install)
+- =ffmpeg= (used by whisper.el to capture audio)
+
+* Quick start
+
+#+begin_src shell
+# 1. install deps and download models (~first run takes a few minutes)
+make install
+
+# 2. start the server (foreground, Ctrl-C to stop)
+make run
+
+# custom host / port
+make run HOST=0.0.0.0 PORT=9000
+#+end_src
+
+* Emacs configuration
+
+Add to your =init.el= / =init.org=:
+
+#+begin_src emacs-lisp
+(use-package whisper
+  :config
+  (setq whisper-server-mode      'remote
+        whisper-server-baseurl   "http://127.0.0.1:8642"
+        whisper--ffmpeg-input-format "pulse"
+        whisper--ffmpeg-input-device "default"))
+#+end_src
+
+* Makefile targets
+
+| Target      | Description                              |
+|-------------+------------------------------------------|
+| =make install=  | Create venv, install deps, download models |
+| =make run=      | Start the server (foreground)            |
+| =make kill=     | Kill the server by port                  |
+| =make uninstall= | Remove =.venv=                          |
+
+* Environment variables
+
+| Variable | Default | Description |
+|----------+---------+-------------|
+| =WHISPER_FUNASR_LOG_LEVEL= | =WARNING= | Log verbosity (=DEBUG= / =INFO= / =WARNING=) |
+| =OMP_NUM_THREADS= | =8= | ONNX intra-op thread count |
+
+* API
+
+=POST /inference=
+
+| Field      | Type   | Required | Description |
+|------------+--------+----------+-------------|
+| =file=     | binary | yes      | WAV audio (16 kHz mono recommended) |
+| =language= | string | no       | Default: =zh= |
+
+Response:
+
+#+begin_src json
+{"text": "识别结果"}
+#+end_src
