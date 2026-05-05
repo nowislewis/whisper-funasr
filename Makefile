@@ -15,7 +15,7 @@ PORT   ?= 8642
 install:
 	@command -v uv >/dev/null 2>&1 || { echo "error: uv not found, install from https://docs.astral.sh/uv/"; exit 1; }
 	@echo "==> Creating virtualenv"
-	uv venv --python 3.12 $(VENV)
+	uv venv $(VENV)
 	uv pip install --python $(PYTHON) \
 		librosa==0.11.0 \
 		soundfile==0.13.1 \
